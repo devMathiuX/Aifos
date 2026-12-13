@@ -25,6 +25,9 @@ public sealed record AppSettings
 
     public bool StartWithWindows { get; init; }
 
+    /// <summary>Tema visual: rosa (por defecto) o clásico.</summary>
+    public UiTheme Theme { get; init; } = UiTheme.Rosa;
+
     /// <summary>
     /// Devuelve una copia con los valores fuera de rango corregidos
     /// (por ejemplo si alguien editó el JSON a mano).
@@ -37,6 +40,7 @@ public sealed record AppSettings
             ManifestUrl = ManifestRules.IsValidHttpsUrl(ManifestUrl) ? ManifestUrl : DefaultManifestUrl,
             CheckIntervalHours = Math.Clamp(CheckIntervalHours, MinCheckIntervalHours, MaxCheckIntervalHours),
             Concurrency = Math.Clamp(Concurrency, MinConcurrency, MaxConcurrency),
+            Theme = Enum.IsDefined(Theme) ? Theme : UiTheme.Rosa,
         };
     }
 }

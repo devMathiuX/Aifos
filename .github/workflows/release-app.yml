@@ -56,7 +56,8 @@ jobs:
         run: >
           vpk pack --packId AifosApp --packVersion ${{ steps.version.outputs.value }}
           --packDir src/Aifos.App/bin/publish/win-x64 --mainExe Aifos.exe
-          --packTitle Aifos --packAuthors devMathiuX -o Releases
+          --packTitle Aifos --packAuthors devMathiuX
+          --icon src/Aifos.App/Assets/aifos.ico -o Releases
 
       - name: Subir al release "app"
         shell: pwsh

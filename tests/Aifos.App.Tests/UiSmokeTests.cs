@@ -40,7 +40,7 @@ public sealed class UiSmokeTests : IAsyncDisposable
         using var form = new MainForm(_services.Controller);
         _ = form.Handle;
 
-        var grid = form.Controls.OfType<DataGridView>().Single();
+        var grid = Descendants(form).OfType<DataGridView>().Single();
         Assert.Equal(2, grid.Rows.Count);
         Assert.Equal("Pack", grid.Rows[0].Cells[ItemGrid.NameColumn].Value);
         Assert.Equal("No descargado", grid.Rows[0].Cells[ItemGrid.StatusColumn].Value);
@@ -91,8 +91,56 @@ public sealed class UiSmokeTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Temas_SeAplicanEnVivoSinErrores()
+    {
+        using var form = new MainForm(_services.Controller);
+        _ = form.Handle;
+        try
+        {
+            Theme.Current = UiTheme.Clasico;
+            form.ApplyTheme();
+            Assert.Equal("Aifos", form.Text);
+
+            Theme.Current = UiTheme.Rosa;
+            form.ApplyTheme();
+            Assert.Equal("Aifos ✿", form.Text);
+            Assert.Equal(Theme.Window, form.BackColor);
+        }
+        finally
+        {
+            Theme.Current = UiTheme.Rosa;
+        }
+    }
+
+    [Fact]
+    public void AppIcon_CargaLaGemaEmbebida()
+    {
+        Assert.NotSame(SystemIcons.Application, AppIcon.Get());
+        Assert.Equal(SystemInformation.SmallIconSize, AppIcon.GetSmall().Size);
+    }
+
+    [Fact]
+    public void UiText_TemaRosaUsaMensajesTiernos()
+    {
+        Assert.Equal("¡Listo! ♡", UiText.Status(ItemStatus.Instalado));
+        Assert.Equal("Bajando…", UiText.Status(ItemStatus.Descargando));
+    }
+
+    [Fact]
     public void ManifestRules_UrlDelManifestPorDefectoEsValida()
     {
         Assert.True(ManifestRules.IsValidHttpsUrl(AppSettings.DefaultManifestUrl));
+    }
+
+    internal static IEnumerable<Control> Descendants(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            yield return child;
+            foreach (var nested in Descendants(child))
+            {
+                yield return nested;
+            }
+        }
     }
 }

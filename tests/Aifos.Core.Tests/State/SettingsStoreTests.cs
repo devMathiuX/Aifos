@@ -21,6 +21,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(settings.DeleteVolumesAfterExtract);
         Assert.False(settings.StartWithWindows);
         Assert.Equal(string.Empty, settings.DownloadFolder);
+        Assert.Equal(UiTheme.Rosa, settings.Theme);
     }
 
     [Fact]
@@ -34,6 +35,7 @@ public sealed class SettingsStoreTests : IDisposable
             Concurrency = 2,
             DeleteVolumesAfterExtract = false,
             StartWithWindows = true,
+            Theme = UiTheme.Clasico,
         };
 
         CreateStore().Save(original);
@@ -68,6 +70,23 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(File.Exists(_temp.Paths.SettingsFile));
         Assert.Single(Directory.GetFiles(_temp.Path, "settings.json.corrupto-*"));
         Assert.Single(_log.Errors);
+    }
+
+    [Fact]
+    public void Load_TemaGuardadoComoTexto_SeLee()
+    {
+        _temp.Paths.EnsureRootExists();
+        File.WriteAllText(_temp.Paths.SettingsFile, """{ "theme": "Clasico" }""");
+
+        Assert.Equal(UiTheme.Clasico, CreateStore().Load().Theme);
+    }
+
+    [Fact]
+    public void Normalize_TemaDesconocido_VuelveARosa()
+    {
+        var settings = new AppSettings { Theme = (UiTheme)42 }.Normalize();
+
+        Assert.Equal(UiTheme.Rosa, settings.Theme);
     }
 
     [Fact]

@@ -10,9 +10,9 @@ internal sealed class AddLinkForm : Form
     private readonly AifosController _controller;
     private readonly TextBox _url = new() { Width = 420, PlaceholderText = "https://..." };
     private readonly TextBox _name = new();
-    private readonly CheckBox _extract = new() { Text = "Extraer (.zip / .7z)", AutoSize = true };
+    private readonly ToggleSwitch _extract = new("Extraer (.zip / .7z)");
     private readonly TextBox _sha = new() { PlaceholderText = "Opcional: 64 caracteres hexadecimales" };
-    private readonly Label _errors = new() { ForeColor = Color.Firebrick, AutoSize = true, MaximumSize = new Size(560, 0) };
+    private readonly Label _errors = FormLayout.ErrorLabel(560);
     private bool _extractTouched;
 
     public AddLinkForm(AifosController controller)
@@ -31,6 +31,7 @@ internal sealed class AddLinkForm : Form
         ((Button)AcceptButton!).Click += (_, _) => Save();
         Controls.Add(table);
         Controls.Add(buttons);
+        FormLayout.Finish(this, "Agregar link ♡");
 
         _url.TextChanged += (_, _) => OnUrlChanged();
         _extract.Click += (_, _) => _extractTouched = true;

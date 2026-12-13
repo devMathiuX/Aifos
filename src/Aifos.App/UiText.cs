@@ -8,7 +8,25 @@ namespace Aifos.App;
 /// <summary>Textos en español que muestra la UI.</summary>
 internal static class UiText
 {
-    public static string Status(ItemStatus status) => status switch
+    /// <summary>Texto de la barra cuando un ítem quedó instalado.</summary>
+    public static string Done => Theme.IsPink ? "¡Listo! ♡" : "Listo";
+
+    public static string Status(ItemStatus status) => Theme.IsPink ? PinkStatus(status) : ClassicStatus(status);
+
+    /// <summary>Tema rosa: los mismos estados con un tono más tierno.</summary>
+    private static string PinkStatus(ItemStatus status) => status switch
+    {
+        ItemStatus.EnCola => "En la fila…",
+        ItemStatus.Descargando => "Bajando…",
+        ItemStatus.Pausado => "En pausa",
+        ItemStatus.Verificando => "Revisando…",
+        ItemStatus.Extrayendo => "Desempacando…",
+        ItemStatus.Instalado => "¡Listo! ♡",
+        ItemStatus.Error => "Ups, falló",
+        _ => ClassicStatus(status),
+    };
+
+    private static string ClassicStatus(ItemStatus status) => status switch
     {
         ItemStatus.NoDescargado => "No descargado",
         ItemStatus.EnCola => "En cola",

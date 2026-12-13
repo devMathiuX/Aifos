@@ -3,16 +3,17 @@ using Aifos.Core.State;
 
 namespace Aifos.App;
 
-/// <summary>Configuración: carpeta base, URL del manifest, intervalo, concurrencia, volúmenes e inicio con Windows.</summary>
+/// <summary>Configuración: carpeta base, URL del manifest, intervalo, concurrencia, volúmenes, inicio con Windows y tema.</summary>
 internal sealed class SettingsForm : Form
 {
     private readonly TextBox _folder = new() { Width = 360 };
     private readonly TextBox _manifestUrl = new();
     private readonly NumericUpDown _interval = new() { Minimum = AppSettings.MinCheckIntervalHours, Maximum = AppSettings.MaxCheckIntervalHours, Width = 70 };
     private readonly NumericUpDown _concurrency = new() { Minimum = AppSettings.MinConcurrency, Maximum = AppSettings.MaxConcurrency, Width = 70 };
-    private readonly CheckBox _deleteVolumes = new() { Text = "Borrar los volúmenes después de extraer", AutoSize = true };
-    private readonly CheckBox _startWithWindows = new() { Text = "Iniciar Aifos con Windows", AutoSize = true };
-    private readonly Label _errors = new() { ForeColor = Color.Firebrick, AutoSize = true };
+    private readonly ComboBox _theme = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
+    private readonly ToggleSwitch _deleteVolumes = new("Borrar los volúmenes después de extraer");
+    private readonly ToggleSwitch _startWithWindows = new("Iniciar Aifos con Windows");
+    private readonly Label _errors = FormLayout.ErrorLabel();
     private readonly AppSettings _original;
 
     public SettingsForm(AppSettings settings)
@@ -27,14 +28,17 @@ internal sealed class SettingsForm : Form
         _concurrency.Value = settings.Concurrency;
         _deleteVolumes.Checked = settings.DeleteVolumesAfterExtract;
         _startWithWindows.Checked = settings.StartWithWindows;
+        _theme.Items.AddRange(["Rosa", "Clásico"]);
+        _theme.SelectedIndex = settings.Theme == UiTheme.Clasico ? 1 : 0;
 
-        var browse = new Button { Text = "Elegir...", AutoSize = true };
+        var browse = new RoundedButton("Elegir...", primary: false) { Margin = new Padding(6, 3, 3, 3) };
         browse.Click += (_, _) => ChooseFolder();
         var folderRow = new TableLayoutPanel { ColumnCount = 2, AutoSize = true };
         folderRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         folderRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _folder.Dock = DockStyle.Fill;
-        folderRow.Controls.Add(_folder, 0, 0);
+        var folderField = FormLayout.Field(_folder);
+        folderField.Dock = DockStyle.Fill;
+        folderRow.Controls.Add(folderField, 0, 0);
         folderRow.Controls.Add(browse, 1, 0);
 
         var table = FormLayout.CreateTable();
@@ -44,12 +48,14 @@ internal sealed class SettingsForm : Form
         FormLayout.AddRow(table, "Descargas simultáneas:", WithoutStretch(_concurrency));
         FormLayout.AddRow(table, string.Empty, _deleteVolumes);
         FormLayout.AddRow(table, string.Empty, _startWithWindows);
+        FormLayout.AddRow(table, "Tema:", WithoutStretch(_theme));
         FormLayout.AddRow(table, string.Empty, _errors);
 
         var buttons = FormLayout.Buttons(this, "Guardar");
         ((Button)AcceptButton!).Click += (_, _) => Save();
         Controls.Add(table);
         Controls.Add(buttons);
+        FormLayout.Finish(this, "Configuración");
     }
 
     public AppSettings Result { get; private set; }
@@ -108,6 +114,7 @@ internal sealed class SettingsForm : Form
             Concurrency = (int)_concurrency.Value,
             DeleteVolumesAfterExtract = _deleteVolumes.Checked,
             StartWithWindows = _startWithWindows.Checked,
+            Theme = _theme.SelectedIndex == 1 ? UiTheme.Clasico : UiTheme.Rosa,
         };
         DialogResult = DialogResult.OK;
         Close();
