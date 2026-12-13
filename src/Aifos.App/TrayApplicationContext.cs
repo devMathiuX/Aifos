@@ -23,6 +23,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public TrayApplicationContext(AppServices services, bool showWindow)
     {
         _services = services;
+        Theme.Current = services.Controller.Settings.Theme;
         _mainForm = new MainForm(services.Controller);
 
         _pauseResume = new ToolStripMenuItem("Pausar todo", null, (_, _) => TogglePauseAll());
@@ -35,17 +36,22 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(_applyUpdate);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Salir", null, async (_, _) => await ExitAsync());
+        ThemeApplier.Apply(menu);
 
         _tray = new NotifyIcon
         {
-            Icon = AppIcon.Get(),
+            Icon = AppIcon.GetSmall(),
             Text = "Aifos",
             ContextMenuStrip = menu,
             Visible = true,
         };
         _tray.DoubleClick += (_, _) => ShowMainWindow();
         services.Controller.ItemCompleted += (_, e) => RunOnUi(() => Notify(e));
-        _mainForm.SettingsSaved += (_, _) => ApplyStartWithWindows();
+        _mainForm.SettingsSaved += (_, _) =>
+        {
+            ApplyStartWithWindows();
+            ThemeApplier.Apply(menu);
+        };
         _scheduler = new SyncScheduler(
             async ct =>
             {

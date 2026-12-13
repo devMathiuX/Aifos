@@ -17,22 +17,36 @@ internal static class FormLayout
         return table;
     }
 
+    /// <summary>Agrega una fila. Los TextBox van dentro de un <see cref="InputFrame"/> (borde redondeado en el tema rosa).</summary>
     public static void AddRow(TableLayoutPanel table, string label, Control control)
     {
         var row = table.RowCount++;
         table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         table.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 8, 3) }, 0, row);
-        control.Dock = DockStyle.Fill;
-        table.Controls.Add(control, 1, row);
+        var cell = control is TextBox text ? Field(text) : control;
+        cell.Dock = DockStyle.Fill;
+        table.Controls.Add(cell, 1, row);
     }
+
+    /// <summary>Envuelve un TextBox en su marco temático.</summary>
+    public static Control Field(TextBox text) => new InputFrame(text) { Margin = new Padding(3, 4, 3, 4) };
+
+    /// <summary>Etiqueta para mensajes de error (se pinta con el color de error del tema).</summary>
+    public static Label ErrorLabel(int maxWidth = 0) => new()
+    {
+        AutoSize = true,
+        Tag = ThemeApplier.ErrorTag,
+        ForeColor = Theme.ErrorText,
+        MaximumSize = new Size(maxWidth, 0),
+    };
 
     public static FlowLayoutPanel Buttons(Form form, string okText)
     {
-        var ok = new Button { Text = okText, AutoSize = true, DialogResult = DialogResult.None };
-        var cancel = new Button { Text = "Cancelar", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var ok = new RoundedButton(okText) { DialogResult = DialogResult.None, Margin = new Padding(6, 3, 3, 3) };
+        var cancel = new RoundedButton("Cancelar", primary: false) { DialogResult = DialogResult.Cancel, Margin = new Padding(6, 3, 3, 3) };
         form.AcceptButton = ok;
         form.CancelButton = cancel;
-        var panel = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(8) };
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Padding = new Padding(8, 4, 12, 12) };
         panel.Controls.Add(cancel);
         panel.Controls.Add(ok);
         return panel;
@@ -49,5 +63,28 @@ internal static class FormLayout
         form.StartPosition = FormStartPosition.CenterParent;
         form.AutoSize = true;
         form.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        form.Icon = AppIcon.Get();
+    }
+
+    /// <summary>
+    /// Último paso al armar un diálogo: en el tema rosa le pone un título con florcita arriba,
+    /// y aplica los colores del tema a todo.
+    /// </summary>
+    public static void Finish(Form form, string heading)
+    {
+        if (Theme.IsPink)
+        {
+            form.Controls.Add(new Label
+            {
+                Text = $"✿ {heading}",
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                Font = Theme.Title,
+                ForeColor = Theme.PrimaryPressed,
+                Padding = new Padding(14, 14, 12, 0),
+            });
+        }
+
+        ThemeApplier.Apply(form);
     }
 }

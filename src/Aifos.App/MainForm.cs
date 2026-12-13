@@ -14,40 +14,73 @@ internal sealed class MainForm : Form
     private readonly AifosController _controller;
     private readonly DataGridView _grid = ItemGrid.Create();
     private readonly ToolStripStatusLabel _statusLabel = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly ToolStripButton _removeLinkButton = new("Eliminar link") { Enabled = false };
+    private readonly StatusStrip _statusStrip = new() { SizingGrip = false };
+    private readonly RoundedButton _checkButton = new("Buscar actualizaciones");
+    private readonly RoundedButton _addLinkButton = new("Agregar link");
+    private readonly RoundedButton _removeLinkButton = new("Eliminar link") { Enabled = false };
+    private readonly RoundedButton _settingsButton = new("Configuración");
+    private readonly FlowLayoutPanel _toolbar = new() { Dock = DockStyle.Top, AutoSize = true, WrapContents = false };
+    private readonly Panel _body = new() { Dock = DockStyle.Fill };
+    private readonly CardPanel _card = new() { Dock = DockStyle.Fill };
+
+    // Progreso: como máximo un redibujo cada 100 ms por ítem, y solo de su fila.
+    // El timer es de un solo disparo: arranca cuando queda algo pendiente y se frena al vaciarse.
+    private const int ProgressIntervalMs = 100;
+    private readonly Dictionary<string, ItemProgress> _pendingProgress = [];
+    private readonly Dictionary<string, long> _lastProgressPaint = [];
+    private readonly System.Windows.Forms.Timer _progressTimer = new() { Interval = ProgressIntervalMs };
 
     public MainForm(AifosController controller)
     {
         _controller = controller;
-        Text = "Aifos";
-        Width = 1100;
-        Height = 520;
-        MinimumSize = new Size(800, 300);
+        Width = 1240;
+        Height = 580;
+        MinimumSize = new Size(820, 320);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = AppIcon.Get();
+        DoubleBuffered = true;
 
-        var toolbar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
-        toolbar.Items.Add(new ToolStripButton("Buscar actualizaciones", null, async (_, _) => await CheckForUpdatesAsync()));
-        toolbar.Items.Add(new ToolStripSeparator());
-        toolbar.Items.Add(new ToolStripButton("Agregar link", null, (_, _) => AddLink()));
-        toolbar.Items.Add(_removeLinkButton);
-        toolbar.Items.Add(new ToolStripSeparator());
-        toolbar.Items.Add(new ToolStripButton("Configuración", null, (_, _) => OpenSettings()));
+        _checkButton.Click += async (_, _) => await CheckForUpdatesAsync();
+        _addLinkButton.Click += (_, _) => AddLink();
         _removeLinkButton.Click += (_, _) => RemoveSelectedLink();
+        _settingsButton.Click += (_, _) => OpenSettings();
+        foreach (var button in new[] { _checkButton, _addLinkButton, _removeLinkButton, _settingsButton })
+        {
+            button.Margin = new Padding(4);
+            _toolbar.Controls.Add(button);
+        }
 
-        var status = new StatusStrip();
-        status.Items.Add(_statusLabel);
+        _statusStrip.Items.Add(_statusLabel);
+        _card.Controls.Add(_grid);
+        _body.Controls.Add(_card);
 
-        Controls.Add(_grid);
-        Controls.Add(toolbar);
-        Controls.Add(status);
+        Controls.Add(_body);
+        Controls.Add(_toolbar);
+        Controls.Add(_statusStrip);
 
         _grid.CellContentClick += OnCellContentClick;
+        _grid.CellClick += OnCellClick;
         _grid.SelectionChanged += (_, _) => _removeLinkButton.Enabled = SelectedView()?.IsUserLink == true;
+        _progressTimer.Tick += (_, _) => FlushProgress();
 
         _controller.ItemsChanged += (_, _) => OnUi(RebuildRows);
         _controller.StateChanged += (_, state) => OnUi(() => UpdateRow(state.Id));
-        _controller.ProgressChanged += (_, progress) => OnUi(() => UpdateProgress(progress));
+        _controller.ProgressChanged += (_, progress) => OnUi(() => QueueProgress(progress));
+        ApplyTheme();
+    }
+
+    /// <summary>Aplica el tema activo (<see cref="Theme.Current"/>) a toda la ventana.</summary>
+    public void ApplyTheme()
+    {
+        var pink = Theme.IsPink;
+        SuspendLayout();
+        Text = pink ? "Aifos ✿" : "Aifos";
+        _checkButton.Text = pink ? "Buscar actualizaciones ✨" : "Buscar actualizaciones";
+        _toolbar.Padding = pink ? new Padding(8, 8, 8, 4) : new Padding(2);
+        _body.Padding = pink ? new Padding(12, 4, 12, 8) : Padding.Empty;
+        ThemeApplier.Apply(this);
+        _statusLabel.ForeColor = pink ? Theme.TextSoft : SystemColors.ControlText;
+        ResumeLayout();
         RebuildRows();
     }
 
@@ -65,12 +98,13 @@ internal sealed class MainForm : Form
 
     public async Task CheckForUpdatesAsync()
     {
-        _statusLabel.Text = "Buscando actualizaciones...";
+        var pink = Theme.IsPink;
+        _statusLabel.Text = pink ? "Buscando novedades… ✨" : "Buscando actualizaciones...";
         var result = await _controller.CheckForUpdatesAsync(CancellationToken.None);
         _statusLabel.Text = result switch
         {
             null => "Ya se está buscando actualizaciones.",
-            { RemoteSucceeded: true } => $"Lista actualizada: {DateTime.Now:HH:mm}.",
+            { RemoteSucceeded: true } => pink ? $"¡Lista al día! ♡ Actualizada a las {DateTime.Now:HH:mm}." : $"Lista actualizada: {DateTime.Now:HH:mm}.",
             _ => $"No se pudo actualizar la lista (se usa la última guardada). {_controller.LastManifestError}",
         };
     }
@@ -81,6 +115,12 @@ internal sealed class MainForm : Form
         if (form.ShowDialog(this) == DialogResult.OK)
         {
             _controller.SaveSettings(form.Result);
+            if (Theme.Current != form.Result.Theme)
+            {
+                Theme.Current = form.Result.Theme;
+                ApplyTheme();
+            }
+
             SettingsSaved?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -98,6 +138,16 @@ internal sealed class MainForm : Form
         }
 
         base.OnFormClosing(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _progressTimer.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     private void OnUi(Action action)
@@ -120,9 +170,10 @@ internal sealed class MainForm : Form
             ItemGrid.Fill(_grid.Rows[index], view);
         }
 
+        _pendingProgress.Clear();
         _statusLabel.Text = _grid.Rows.Count == 0
             ? "No hay ítems. Tocá \"Buscar actualizaciones\" o agregá un link."
-            : $"{_grid.Rows.Count} ítems.";
+            : Theme.IsPink ? $"{_grid.Rows.Count} ítems ♡" : $"{_grid.Rows.Count} ítems.";
     }
 
     private void UpdateRow(string id)
@@ -135,16 +186,51 @@ internal sealed class MainForm : Form
             return;
         }
 
+        // Un cambio de estado manda sobre cualquier progreso que haya quedado en espera.
+        _pendingProgress.Remove(id);
         ItemGrid.Fill(row, view);
     }
 
-    private void UpdateProgress(ItemProgress progress)
+    private void QueueProgress(ItemProgress progress)
+    {
+        var id = progress.ItemId;
+        var now = Environment.TickCount64;
+        if (!_pendingProgress.ContainsKey(id)
+            && (!_lastProgressPaint.TryGetValue(id, out var last) || now - last >= ProgressIntervalMs))
+        {
+            _lastProgressPaint[id] = now;
+            ApplyProgress(progress);
+            return;
+        }
+
+        _pendingProgress[id] = progress;
+        if (!_progressTimer.Enabled)
+        {
+            _progressTimer.Start();
+        }
+    }
+
+    private void FlushProgress()
+    {
+        _progressTimer.Stop();
+        var now = Environment.TickCount64;
+        foreach (var progress in _pendingProgress.Values)
+        {
+            _lastProgressPaint[progress.ItemId] = now;
+            ApplyProgress(progress);
+        }
+
+        _pendingProgress.Clear();
+    }
+
+    /// <summary>Muestra un progreso en su fila (solo se redibujan las celdas de esa fila).</summary>
+    internal void ApplyProgress(ItemProgress progress)
     {
         var row = FindRow(progress.ItemId);
         if (row is not null)
         {
             row.Cells[ItemGrid.ProgressColumn].Value = new ProgressValue(progress.Percent, UiText.Progress(progress));
-            row.Cells[ItemGrid.StatusColumn].Value = UiText.Status(progress.Status);
+            ItemGrid.SetStatus(row, progress.Status);
         }
     }
 
@@ -155,6 +241,21 @@ internal sealed class MainForm : Form
     {
         var id = _grid.CurrentRow?.Tag as string;
         return id is null ? null : _controller.GetItems().FirstOrDefault(v => v.Item.Id == id);
+    }
+
+    /// <summary>El switch "Auto" responde a un clic en cualquier parte de su celda.</summary>
+    private void OnCellClick(object? sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.ColumnIndex < 0 || _grid.Columns[e.ColumnIndex].Name != ItemGrid.AutoColumn || _grid.Rows[e.RowIndex].Tag is not string id)
+        {
+            return;
+        }
+
+        var view = _controller.GetItems().FirstOrDefault(v => v.Item.Id == id);
+        if (view is not null)
+        {
+            _controller.SetAutoUpdate(id, !view.State.AutoUpdate);
+        }
     }
 
     private void OnCellContentClick(object? sender, DataGridViewCellEventArgs e)
@@ -172,9 +273,6 @@ internal sealed class MainForm : Form
 
         switch (_grid.Columns[e.ColumnIndex].Name)
         {
-            case ItemGrid.AutoColumn:
-                _controller.SetAutoUpdate(id, !view.State.AutoUpdate);
-                break;
             case ItemGrid.DownloadColumn:
                 DownloadNow(view);
                 break;

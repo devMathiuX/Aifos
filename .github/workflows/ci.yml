@@ -17,6 +17,15 @@ jobs:
         run: dotnet build -c Release
       - name: Test
         run: dotnet test -c Release --no-build
+        env:
+          AIFOS_SCREENSHOTS: ${{ github.workspace }}\capturas
+      - name: Upload capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aifos-capturas
+          path: capturas/*.png
+          if-no-files-found: warn
       - name: Publish (single-file)
         run: dotnet publish src/Aifos.App -p:PublishProfile=win-x64
       - name: Upload Aifos.exe

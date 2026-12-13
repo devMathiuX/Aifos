@@ -9,10 +9,15 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>Aifos.App</RootNamespace>
     <AssemblyName>Aifos</AssemblyName>
+    <ApplicationIcon>Assets\aifos.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Aifos.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\aifos.ico" LogicalName="Aifos.App.aifos.ico" />
   </ItemGroup>
 
   <ItemGroup>
