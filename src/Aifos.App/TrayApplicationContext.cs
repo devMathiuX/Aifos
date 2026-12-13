@@ -1,3 +1,7 @@
+using Aifos.Core.Download;
+using Aifos.Core.Services;
+using Aifos.Core.State;
+
 namespace Aifos.App;
 
 /// <summary>
@@ -10,6 +14,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly MainForm _mainForm;
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _pauseResume;
+    private readonly SyncScheduler _scheduler;
     private bool _paused;
     private bool _exiting;
 
@@ -34,6 +39,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Visible = true,
         };
         _tray.DoubleClick += (_, _) => ShowMainWindow();
+        services.Controller.ItemCompleted += (_, e) => RunOnUi(() => Notify(e));
+        _mainForm.SettingsSaved += (_, _) => ApplyStartWithWindows();
+        _scheduler = new SyncScheduler(
+            ct => services.Controller.CheckForUpdatesAsync(ct),
+            () => TimeSpan.FromHours(services.Controller.Settings.CheckIntervalHours),
+            TaskDelayer.Instance,
+            services.Log);
 
         // Fuerza la creación del handle para poder recibir eventos aunque la ventana esté oculta.
         _ = _mainForm.Handle;
@@ -48,7 +60,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _mainForm.OpenSettings();
         }
 
+        ApplyStartWithWindows();
         _ = _mainForm.CheckForUpdatesAsync();
+        _scheduler.Start();
     }
 
     public MainForm MainWindow => _mainForm;
@@ -56,6 +70,43 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public NotifyIcon Tray => _tray;
 
     public void ShowMainWindow() => _mainForm.ShowAndActivate();
+
+    /// <summary>Otra instancia pidió mostrarse (llega desde otro hilo).</summary>
+    public void RequestShowFromOtherInstance() => RunOnUi(ShowMainWindow);
+
+    private void RunOnUi(Action action)
+    {
+        if (!_exiting && _mainForm.IsHandleCreated)
+        {
+            _mainForm.BeginInvoke(action);
+        }
+    }
+
+    private void Notify(ItemCompletedEventArgs e)
+    {
+        var (title, icon) = e.Status switch
+        {
+            ItemStatus.Instalado => ("Descarga terminada", ToolTipIcon.Info),
+            ItemStatus.SinEspacio => ("Sin espacio en disco", ToolTipIcon.Warning),
+            _ => ("Falló una descarga", ToolTipIcon.Error),
+        };
+        var text = e.Status == ItemStatus.Instalado ? $"{e.ItemName} está listo." : $"{e.ItemName}: {e.Error}";
+        _tray.ShowBalloonTip(5000, title, Truncate(text, 250), icon);
+    }
+
+    private static string Truncate(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
+
+    private void ApplyStartWithWindows()
+    {
+        try
+        {
+            StartupRegistration.Apply(_services.Controller.Settings.StartWithWindows);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            _services.Log.LogWarning("No se pudo configurar el inicio con Windows.", ex);
+        }
+    }
 
     private void TogglePauseAll()
     {
@@ -84,6 +135,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _mainForm.Hide();
 
         // Frena las descargas sin tocar su estado: al volver a abrir Aifos se retoman.
+        await _scheduler.DisposeAsync();
         await _services.DisposeAsync();
         _tray.Dispose();
         _mainForm.Dispose();
