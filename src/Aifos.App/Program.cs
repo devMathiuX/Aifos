@@ -1,15 +1,16 @@
+using Aifos.Core.Logging;
+using Aifos.Core.Storage;
+
 namespace Aifos.App;
 
 internal static class Program
 {
-    /// <summary>
-    /// Punto de entrada. En la fase 1 solo abre una ventana de prueba;
-    /// la bandeja, la lista de ítems y la configuración llegan en la fase 5.
-    /// </summary>
+    /// <summary>Punto de entrada: arma los servicios y deja la app en la bandeja.</summary>
     [STAThread]
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new PlaceholderForm());
+        var services = AppServices.Create(AppPaths.CreateDefault(), NullAppLog.Instance);
+        Application.Run(new TrayApplicationContext(services, showWindow: true));
     }
 }

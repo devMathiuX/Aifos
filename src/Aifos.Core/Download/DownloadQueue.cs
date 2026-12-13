@@ -38,6 +38,9 @@ public sealed class DownloadQueue : IAsyncDisposable
     /// <summary>Se dispara (desde un hilo del pool) cada vez que cambia el estado de un ítem.</summary>
     public event EventHandler<ItemState>? StateChanged;
 
+    /// <summary>Se dispara cuando un ítem termina de procesarse (Instalado, Error o SinEspacio); no al pausar ni cancelar.</summary>
+    public event EventHandler<ItemState>? ItemFinished;
+
     /// <summary>Se dispara (desde un hilo del pool) con el progreso de los ítems en curso.</summary>
     public event EventHandler<ItemProgress>? ProgressChanged;
 
@@ -223,9 +226,10 @@ public sealed class DownloadQueue : IAsyncDisposable
             var outcome = await _processor
                 .ProcessAsync(item, status => SetState(item.Id, s => s with { Status = status }), progress, running.Token)
                 .ConfigureAwait(false);
-            SetState(item.Id, s => outcome.Status == ItemStatus.Instalado
+            var final = SetState(item.Id, s => outcome.Status == ItemStatus.Instalado
                 ? s with { Status = ItemStatus.Instalado, InstalledVersion = item.Version, TargetVersion = null, LastError = null }
                 : s with { Status = outcome.Status, LastError = outcome.Error });
+            ItemFinished?.Invoke(this, final);
         }
         catch (OperationCanceledException) when (running.Reason != StopReason.None)
         {
@@ -236,7 +240,8 @@ public sealed class DownloadQueue : IAsyncDisposable
 #pragma warning restore CA1031
         {
             _log.LogError($"{item.Id}: error inesperado.", ex);
-            SetState(item.Id, s => s with { Status = ItemStatus.Error, LastError = ex.Message });
+            var final = SetState(item.Id, s => s with { Status = ItemStatus.Error, LastError = ex.Message });
+            ItemFinished?.Invoke(this, final);
         }
         finally
         {
@@ -284,9 +289,10 @@ public sealed class DownloadQueue : IAsyncDisposable
         }
     }
 
-    private void SetState(string id, Func<ItemState, ItemState> change)
+    private ItemState SetState(string id, Func<ItemState, ItemState> change)
     {
         var state = _states.Update(id, change);
         StateChanged?.Invoke(this, state);
+        return state;
     }
 }
