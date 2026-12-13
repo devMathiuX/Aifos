@@ -1,0 +1,62 @@
+name: Publicar versión de la app
+
+# Se dispara al crear un tag "app-vX.Y.Z" (por ejemplo: git tag app-v1.0.1 && git push origin app-v1.0.1).
+# Arma el instalador con Velopack y lo sube al release fijo "app", que es de donde Aifos
+# lee sus actualizaciones (separado de los releases de contenido como "pack-mapas-v3").
+
+on:
+  push:
+    tags: ['app-v*']
+
+permissions:
+  contents: write
+
+env:
+  VPK_VERSION: 1.2.161   # tiene que coincidir con el paquete Velopack de Aifos.App.csproj
+  FEED_URL: https://github.com/${{ github.repository }}/releases/download/app
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Versión desde el tag
+        id: version
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.Substring('app-v'.Length)
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Tests
+        run: dotnet test -c Release
+
+      - name: Publish
+        run: dotnet publish src/Aifos.App -p:PublishProfile=win-x64 -p:Version=${{ steps.version.outputs.value }}
+
+      - name: Instalar vpk
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+
+      - name: Bajar la versión anterior (para paquetes delta)
+        run: vpk download http --url ${{ env.FEED_URL }} --channel win --allowEmptyChannel -o Releases
+
+      - name: Armar instalador
+        run: >
+          vpk pack --packId AifosApp --packVersion ${{ steps.version.outputs.value }}
+          --packDir src/Aifos.App/bin/publish/win-x64 --mainExe Aifos.exe
+          --packTitle Aifos --packAuthors devMathiuX -o Releases
+
+      - name: Subir al release "app"
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view app --repo ${{ github.repository }} *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create app --repo ${{ github.repository }} --title "Aifos (instalador y actualizaciones)" --notes "Instalador: AifosApp-win-Setup.exe. Aifos se actualiza solo desde acá." --latest=false
+          }
+          $files = Get-ChildItem Releases -File | ForEach-Object { $_.FullName }
+          gh release upload app $files --repo ${{ github.repository }} --clobber

@@ -15,6 +15,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _pauseResume;
     private readonly SyncScheduler _scheduler;
+    private readonly AppUpdater _updater;
+    private readonly ToolStripMenuItem _applyUpdate;
     private bool _paused;
     private bool _exiting;
 
@@ -24,10 +26,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _mainForm = new MainForm(services.Controller);
 
         _pauseResume = new ToolStripMenuItem("Pausar todo", null, (_, _) => TogglePauseAll());
+        _updater = new AppUpdater(services.Log);
+        _applyUpdate = new ToolStripMenuItem("Reiniciar para actualizar Aifos", null, async (_, _) => await ApplyAppUpdateAsync()) { Visible = false };
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir", null, (_, _) => ShowMainWindow());
         menu.Items.Add("Buscar actualizaciones", null, async (_, _) => await _mainForm.CheckForUpdatesAsync());
         menu.Items.Add(_pauseResume);
+        menu.Items.Add(_applyUpdate);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Salir", null, async (_, _) => await ExitAsync());
 
@@ -42,7 +47,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         services.Controller.ItemCompleted += (_, e) => RunOnUi(() => Notify(e));
         _mainForm.SettingsSaved += (_, _) => ApplyStartWithWindows();
         _scheduler = new SyncScheduler(
-            ct => services.Controller.CheckForUpdatesAsync(ct),
+            async ct =>
+            {
+                await services.Controller.CheckForUpdatesAsync(ct);
+                await CheckAppUpdateAsync(ct);
+            },
             () => TimeSpan.FromHours(services.Controller.Settings.CheckIntervalHours),
             TaskDelayer.Instance,
             services.Log);
@@ -62,6 +71,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         ApplyStartWithWindows();
         _ = _mainForm.CheckForUpdatesAsync();
+        _ = CheckAppUpdateAsync(CancellationToken.None);
         _scheduler.Start();
     }
 
@@ -80,6 +90,44 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             _mainForm.BeginInvoke(action);
         }
+    }
+
+    private async Task CheckAppUpdateAsync(CancellationToken cancellationToken)
+    {
+        if (!await _updater.CheckAndDownloadAsync(cancellationToken))
+        {
+            return;
+        }
+
+        RunOnUi(() =>
+        {
+            if (_applyUpdate.Visible)
+            {
+                return;
+            }
+
+            _applyUpdate.Visible = true;
+            _tray.ShowBalloonTip(5000, "Hay una versión nueva de Aifos", "Se instala la próxima vez que abras Aifos, o ahora desde el menú del ícono.", ToolTipIcon.Info);
+        });
+    }
+
+    private async Task ApplyAppUpdateAsync()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        // Primero se frenan las descargas (quedan para retomar) y después se reinicia con la versión nueva.
+        _exiting = true;
+        _tray.Visible = false;
+        _mainForm.Hide();
+        await _scheduler.DisposeAsync();
+        await _services.DisposeAsync();
+        _updater.ApplyAndRestart();
+        _tray.Dispose();
+        _mainForm.Dispose();
+        ExitThread();
     }
 
     private void Notify(ItemCompletedEventArgs e)

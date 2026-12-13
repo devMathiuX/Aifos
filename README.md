@@ -6,6 +6,8 @@ GitHub Releases según un `manifest.json` remoto: los verifica (SHA-256), los ex
 
 ## Descargar y usar
 
+- Instalador (se actualiza solo):
+  https://github.com/devMathiuX/Aifos/releases/download/app/AifosApp-win-Setup.exe
 - Última compilación: en GitHub, pestaña **Actions** → la última ejecución de **CI** en `main`
   → artefacto **Aifos-win-x64** (adentro está `Aifos.exe`, no necesita instalar .NET).
 - Compilarlo vos: `dotnet publish src/Aifos.App -p:PublishProfile=win-x64`
@@ -47,7 +49,7 @@ docs/                    Instalador y pruebas manuales
 Datos locales en `%LocalAppData%\Aifos\`: `settings.json`, `items-state.json`,
 `user-links.json`, `manifest-cache.json` y `logs\`.
 
-Dependencias: SharpCompress (extracción) y xUnit (tests). Nada más.
+Dependencias: SharpCompress (extracción), Velopack (instalador y auto-update) y xUnit (tests).
 
 Pruebas manuales de los criterios de aceptación: [docs/PRUEBAS.md](docs/PRUEBAS.md).
 Instalador y auto-update: [docs/INSTALADOR.md](docs/INSTALADOR.md).
