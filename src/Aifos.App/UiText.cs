@@ -20,7 +20,7 @@ internal static class UiText
         ItemStatus.Descargando => "Bajando…",
         ItemStatus.Pausado => "En pausa",
         ItemStatus.Verificando => "Revisando…",
-        ItemStatus.Extrayendo => "Desempacando…",
+        ItemStatus.Extrayendo => "Extrayendo…",
         ItemStatus.Instalado => "¡Listo! ♡",
         ItemStatus.Error => "Ups, falló",
         _ => ClassicStatus(status),

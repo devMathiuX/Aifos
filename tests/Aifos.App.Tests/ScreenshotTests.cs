@@ -113,12 +113,42 @@ public sealed class ScreenshotTests : IAsyncDisposable
         form.StartPosition = FormStartPosition.Manual;
         form.Location = new Point(40, 40);
         form.ShowInTaskbar = false;
+        form.TopMost = true;
         form.Show();
+        form.Refresh();
         Application.DoEvents();
         using var bitmap = new Bitmap(form.Width, form.Height);
-        form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
+
+        // Primero se copia lo que se ve en pantalla (lo más fiel). Si el escritorio no está disponible
+        // (sale todo negro), se usa DrawToBitmap.
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.CopyFromScreen(form.Location, Point.Empty, form.Size);
+        }
+
+        if (IsBlank(bitmap))
+        {
+            form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
+        }
+
         bitmap.Save(Path.Combine(_output!, name), System.Drawing.Imaging.ImageFormat.Png);
         form.Hide();
+    }
+
+    private static bool IsBlank(Bitmap bitmap)
+    {
+        for (var x = 0; x < bitmap.Width; x += 37)
+        {
+            for (var y = 0; y < bitmap.Height; y += 23)
+            {
+                if (bitmap.GetPixel(x, y).ToArgb() != Color.Black.ToArgb())
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Menú de la bandeja con los mismos ítems que el real.</summary>

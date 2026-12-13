@@ -36,14 +36,14 @@ internal static class ItemGrid
         };
 
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = NameColumn, HeaderText = "Nombre", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 160 });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { Name = VersionColumn, HeaderText = "Instalada / disponible", Width = 150 });
-        grid.Columns.Add(new DataGridViewColumn(new StatusCell()) { Name = StatusColumn, HeaderText = "Estado", Width = 170, ReadOnly = true });
-        grid.Columns.Add(new ProgressColumn { Name = ProgressColumn, HeaderText = "Progreso", Width = 300 });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { Name = VersionColumn, HeaderText = "Versión", Width = 110, ToolTipText = "Instalada / disponible" });
+        grid.Columns.Add(new DataGridViewColumn(new StatusCell()) { Name = StatusColumn, HeaderText = "Estado", Width = 165, ReadOnly = true });
+        grid.Columns.Add(new ProgressColumn { Name = ProgressColumn, HeaderText = "Progreso", Width = 270 });
         grid.Columns.Add(new DataGridViewCheckBoxColumn(threeState: false) { Name = AutoColumn, HeaderText = "Auto", Width = 56, CellTemplate = new ToggleCell() });
-        grid.Columns.Add(Button(DownloadColumn, "Descargar ahora", 128, primary: true));
-        grid.Columns.Add(Button(PauseColumn, string.Empty, 88, primary: false));
-        grid.Columns.Add(Button(CancelColumn, "Cancelar", 88, primary: false));
-        grid.Columns.Add(Button(OpenColumn, "Abrir carpeta", 112, primary: false));
+        grid.Columns.Add(Button(DownloadColumn, "Descargar ahora", 124, primary: true));
+        grid.Columns.Add(Button(PauseColumn, string.Empty, 86, primary: false));
+        grid.Columns.Add(Button(CancelColumn, "Cancelar", 86, primary: false));
+        grid.Columns.Add(Button(OpenColumn, "Abrir carpeta", 110, primary: false));
         ApplyTheme(grid);
         return grid;
     }
@@ -128,15 +128,17 @@ internal static class ItemGrid
         cell.Tag = status;
     }
 
-    private static DataGridViewButtonColumn Button(string name, string text, int width, bool primary) => new()
+    private static DataGridViewButtonColumn Button(string name, string text, int width, bool primary)
     {
-        Name = name,
-        HeaderText = string.Empty,
-        Text = text,
-        UseColumnTextForButtonValue = text.Length > 0,
-        Width = width,
-        CellTemplate = new PillButtonCell { Primary = primary },
-    };
+        // La plantilla va primero: UseColumnTextForButtonValue se guarda en ella y se perdería al reemplazarla.
+        var column = new DataGridViewButtonColumn { CellTemplate = new PillButtonCell { Primary = primary } };
+        column.Name = name;
+        column.HeaderText = string.Empty;
+        column.Text = text;
+        column.UseColumnTextForButtonValue = text.Length > 0;
+        column.Width = width;
+        return column;
+    }
 }
 
 /// <summary>

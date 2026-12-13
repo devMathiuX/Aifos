@@ -71,6 +71,8 @@ public sealed class UiSmokeTests : IAsyncDisposable
 
         Assert.Equal("Actualización disponible", row.Cells[ItemGrid.StatusColumn].Value);
         Assert.Equal("v1 / v2", row.Cells[ItemGrid.VersionColumn].Value);
+        Assert.Equal("Descargar ahora", row.Cells[ItemGrid.DownloadColumn].FormattedValue);
+        Assert.IsType<PillButtonCell>(row.Cells[ItemGrid.DownloadColumn]);
     }
 
     [Fact]

@@ -33,8 +33,8 @@ internal sealed class MainForm : Form
     public MainForm(AifosController controller)
     {
         _controller = controller;
-        Width = 1180;
-        Height = 560;
+        Width = 1240;
+        Height = 580;
         MinimumSize = new Size(820, 320);
         StartPosition = FormStartPosition.CenterScreen;
         Icon = AppIcon.Get();
