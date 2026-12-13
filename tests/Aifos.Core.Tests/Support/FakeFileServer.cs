@@ -11,6 +11,9 @@ public sealed class FakeFileServer(byte[] content) : HttpMessageHandler
 {
     public byte[] Content { get; set; } = content;
 
+    /// <summary>Contenido por ruta de URL (por ejemplo "/v1/pack.7z.001"); si no está, se usa <see cref="Content"/>.</summary>
+    public Dictionary<string, byte[]> ContentByPath { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Rangos pedidos en cada petición (null = sin Range).</summary>
     public List<long?> RequestedRanges { get; } = [];
 
@@ -63,26 +66,27 @@ public sealed class FakeFileServer(byte[] content) : HttpMessageHandler
         var from = request.Headers.Range?.Ranges.First().From;
         RequestedRanges.Add(from);
 
-        var response = Override?.Invoke(index, request) ?? DefaultResponse(from);
+        var data = ContentByPath.TryGetValue(request.RequestUri!.AbsolutePath, out var routed) ? routed : Content;
+        var response = Override?.Invoke(index, request) ?? DefaultResponse(data, from);
         response.RequestMessage = request;
         return Task.FromResult(response);
     }
 
-    private HttpResponseMessage DefaultResponse(long? from)
+    private static HttpResponseMessage DefaultResponse(byte[] data, long? from)
     {
         if (from is null or 0)
         {
-            return Full(Content);
+            return Full(data);
         }
 
-        if (from >= Content.Length)
+        if (from >= data.Length)
         {
             var response = Status(HttpStatusCode.RequestedRangeNotSatisfiable);
-            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(Content.Length);
+            response.Content.Headers.ContentRange = new ContentRangeHeaderValue(data.Length);
             return response;
         }
 
-        return Partial(Content, from.Value);
+        return Partial(data, from.Value);
     }
 
     private sealed class FailingStream(byte[] data, int cutAfter) : MemoryStream(data)
