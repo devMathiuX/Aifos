@@ -17,3 +17,11 @@ jobs:
         run: dotnet build -c Release
       - name: Test
         run: dotnet test -c Release --no-build
+      - name: Publish (single-file)
+        run: dotnet publish src/Aifos.App -p:PublishProfile=win-x64
+      - name: Upload Aifos.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aifos-win-x64
+          path: src/Aifos.App/bin/publish/win-x64/Aifos.exe
+          if-no-files-found: error

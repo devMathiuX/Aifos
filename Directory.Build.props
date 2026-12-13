@@ -6,5 +6,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Deterministic>true</Deterministic>
+    <Version>1.0.0</Version>
+    <Product>Aifos</Product>
+    <Company>devMathiuX</Company>
+    <!-- En Release los símbolos van dentro de cada .dll/.exe (no quedan .pdb sueltos al publicar). -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">embedded</DebugType>
   </PropertyGroup>
 </Project>
