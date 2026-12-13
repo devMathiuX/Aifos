@@ -27,15 +27,10 @@ Aifos usa [Velopack](https://github.com/velopack/velopack) (paquete `Velopack` 1
 
 ### Cómo publicar una versión nueva de la app
 
-1. Subí `<Version>` en `Directory.Build.props` (opcional: el CI toma la versión del tag).
-2. Creá y subí un tag:
-
-   ```powershell
-   git tag app-v1.0.1
-   git push origin app-v1.0.1
-   ```
-
-3. El workflow **Publicar versión de la app** corre los tests, publica, arma el instalador
+1. En GitHub: **Actions** → **Publicar versión de la app** → **Run workflow**, escribí la
+   versión (por ejemplo `1.0.1`, siempre mayor que la anterior) y confirmá.
+   También se dispara con un tag: `git tag app-v1.0.1` y `git push origin app-v1.0.1`.
+2. El workflow **Publicar versión de la app** corre los tests, publica, arma el instalador
    con `vpk pack` (con paquetes delta contra la versión anterior) y sube todo al release fijo
    **`app`** del repo.
 

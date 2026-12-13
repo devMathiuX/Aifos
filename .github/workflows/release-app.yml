@@ -1,12 +1,19 @@
 name: Publicar versión de la app
 
-# Se dispara al crear un tag "app-vX.Y.Z" (por ejemplo: git tag app-v1.0.1 && git push origin app-v1.0.1).
+# Se dispara de dos formas:
+# - Desde GitHub: Actions -> "Publicar versión de la app" -> Run workflow, escribiendo la versión (ej. 1.0.1).
+# - Con un tag "app-vX.Y.Z" (git tag app-v1.0.1 && git push origin app-v1.0.1).
 # Arma el instalador con Velopack y lo sube al release fijo "app", que es de donde Aifos
 # lee sus actualizaciones (separado de los releases de contenido como "pack-mapas-v3").
 
 on:
   push:
     tags: ['app-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión a publicar (por ejemplo 1.0.1)'
+        required: true
 
 permissions:
   contents: write
@@ -28,7 +35,9 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.Substring('app-v'.Length)
+          $version = '${{ inputs.version }}'
+          if (-not $version) { $version = '${{ github.ref_name }}'.Substring('app-v'.Length) }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Versión inválida: '$version' (tiene que ser X.Y.Z)" }
           "value=$version" >> $env:GITHUB_OUTPUT
 
       - name: Tests
