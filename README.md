@@ -1,17 +1,26 @@
 # Aifos
 
-App de Windows (bandeja del sistema) que baja archivos grandes desde GitHub Releases
-según un `manifest.json` remoto, los verifica (SHA-256) y los extrae.
+App de Windows que vive en la bandeja del sistema y baja archivos grandes desde
+GitHub Releases según un `manifest.json` remoto: los verifica (SHA-256), los extrae
+(.7z / .zip, también en volúmenes) y los mantiene actualizados.
 
-## Estado
+## Descargar y usar
 
-Fase 1 de 8: solución, modelos del manifest y del estado, validación y tests.
+- Última compilación: en GitHub, pestaña **Actions** → la última ejecución de **CI** en `main`
+  → artefacto **Aifos-win-x64** (adentro está `Aifos.exe`, no necesita instalar .NET).
+- Compilarlo vos: `dotnet publish src/Aifos.App -p:PublishProfile=win-x64`
+  → `src/Aifos.App/bin/publish/win-x64/Aifos.exe`.
 
-## Requisitos
+La primera vez pide la carpeta de descargas. Cerrar la ventana la manda a la bandeja;
+para salir de verdad: clic derecho en el ícono → **Salir**.
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+## Publicar contenido
 
-## Comandos
+Ver [tools/README.md](tools/README.md) (`tools/publish-files.ps1`).
+
+## Desarrollo
+
+Requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 dotnet build
@@ -19,14 +28,26 @@ dotnet test
 dotnet run --project src/Aifos.App
 ```
 
-## Estructura
-
 ```
-src/Aifos.Core/        Lógica sin UI (manifest, estado, descargas, extracción)
-src/Aifos.App/         WinForms (bandeja, ventanas)
-tests/Aifos.Core.Tests xUnit
-tools/                 Scripts de publicación (fase 7)
+src/Aifos.Core/          Lógica sin UI
+  Manifest/              Modelos, validación, ManifestService (con caché)
+  State/                 Settings, estado de ítems, links propios
+  Download/              PartDownloader (resume + SHA-256), ItemProcessor, DownloadQueue
+  Extract/               Extractor (multivolumen, carpeta temporal, Zip Slip, CRC)
+  Storage/               Espacio en disco, rutas, JSON atómico
+  Services/              AifosController (fachada para la UI), SyncScheduler
+  Logging/               Log rotativo propio
+src/Aifos.App/           WinForms: bandeja, ventanas, notificaciones, inicio con Windows
+tests/Aifos.Core.Tests/  xUnit (corre en cualquier sistema)
+tests/Aifos.App.Tests/   Pruebas de humo de la UI (solo Windows)
+tools/                   publish-files.ps1
+docs/                    Instalador y pruebas manuales
 ```
 
-Los datos locales viven en `%LocalAppData%\Aifos\`:
-`settings.json`, `items-state.json`, `user-links.json` y `manifest-cache.json`.
+Datos locales en `%LocalAppData%\Aifos\`: `settings.json`, `items-state.json`,
+`user-links.json`, `manifest-cache.json` y `logs\`.
+
+Dependencias: SharpCompress (extracción) y xUnit (tests). Nada más.
+
+Pruebas manuales de los criterios de aceptación: [docs/PRUEBAS.md](docs/PRUEBAS.md).
+Instalador y auto-update: [docs/INSTALADOR.md](docs/INSTALADOR.md).
