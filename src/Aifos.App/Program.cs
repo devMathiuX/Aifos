@@ -1,17 +1,24 @@
 using Aifos.Core.Logging;
 using Aifos.Core.Storage;
+using Velopack;
 
 namespace Aifos.App;
 
 internal static class Program
 {
     /// <summary>
-    /// Punto de entrada. Garantiza una sola instancia, arma el log y los servicios
+    /// Punto de entrada. Atiende los hooks del instalador, garantiza una sola instancia, arma el log y los servicios
     /// y deja la app en la bandeja. Con --minimized (inicio con Windows) no abre la ventana.
     /// </summary>
     [STAThread]
     private static void Main(string[] args)
     {
+        // Tiene que ir primero: el instalador de Velopack llama al exe con argumentos especiales
+        // (instalar, actualizar, desinstalar) y en esos casos termina acá.
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => StartupRegistration.Apply(false))
+            .Run();
+
         using var instance = SingleInstance.TryAcquire();
         if (instance is null)
         {

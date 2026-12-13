@@ -20,46 +20,46 @@ Así ya se puede distribuir: copiar `Aifos.exe` a una carpeta (por ejemplo
 `%LocalAppData%\Programs\Aifos\`) y ejecutarlo. "Iniciar con Windows" apunta a la ruta
 del exe, así que conviene no moverlo después de activarlo.
 
-## Propuesta: Velopack (recomendado)
+## Instalador y auto-update: Velopack
 
-[Velopack](https://github.com/velopack/velopack) es un framework de instalación y
-auto-update para .NET. Su CLI `vpk` toma la salida de `dotnet publish` y genera el
-instalador y los paquetes de actualización; tiene comandos para bajar y subir releases
-de GitHub (`vpk download github`, `vpk pack`, `vpk upload github`).
+Aifos usa [Velopack](https://github.com/velopack/velopack) (paquete `Velopack` 1.2.161 en
+`Aifos.App` y la herramienta `vpk` en el CI).
 
-Por qué encaja con Aifos:
+### Cómo publicar una versión nueva de la app
 
-- Instala por usuario, sin permisos de administrador (igual que el resto de la app).
-- Auto-update desde GitHub Releases, con paquetes delta.
-- Se integra en el CI que ya existe.
+1. Subí `<Version>` en `Directory.Build.props` (opcional: el CI toma la versión del tag).
+2. Creá y subí un tag:
 
-Qué implica (necesita tu permiso, es una dependencia nueva):
+   ```powershell
+   git tag app-v1.0.1
+   git push origin app-v1.0.1
+   ```
 
-1. Agregar el paquete NuGet `Velopack` a `Aifos.App` y llamar `VelopackApp.Build().Run()`
-   al principio de `Main`.
-2. Un chequeo de actualización de la app (por ejemplo junto al chequeo del manifest)
-   con `UpdateManager` + `GithubSource`.
-3. Un job de CI que, al crear un tag `app-v1.2.3`, corra `vpk pack` y `vpk upload github`.
+3. El workflow **Publicar versión de la app** corre los tests, publica, arma el instalador
+   con `vpk pack` (con paquetes delta contra la versión anterior) y sube todo al release fijo
+   **`app`** del repo.
 
-Cuidados a resolver antes de implementarlo:
+Instalador para compartir:
+`https://github.com/devMathiuX/Aifos/releases/download/app/AifosApp-win-Setup.exe`
 
-- **Carpeta**: Velopack instala en `%LocalAppData%\<packId>`. Aifos ya guarda sus datos en
-  `%LocalAppData%\Aifos\`, así que el `packId` tiene que ser otro (por ejemplo `AifosApp`)
-  para no mezclar el programa con los datos.
-- **Releases mezclados**: los paquetes de contenido (`pack-mapas-v3`, ...) y las versiones de
-  la app compartirían el mismo repo de Releases. Hay que verificar que el updater ignore los
-  releases de contenido; si no, conviene publicar la app en otro repo (por ejemplo `Aifos-app`).
-- **Inicio con Windows**: hay que apuntar la clave `Run` al ejecutable estable que deja
-  Velopack (no a la carpeta de una versión puntual).
+### Cómo funciona en la PC del usuario
 
-## Alternativa: Inno Setup
+- Instala por usuario en `%LocalAppData%\AifosApp\` (sin administrador) y crea accesos
+  directos en el escritorio y el menú Inicio. Los datos siguen en `%LocalAppData%\Aifos\`,
+  así que desinstalar o actualizar no borra la configuración ni el estado.
+- Al arrancar y en cada chequeo periódico, Aifos busca una versión nueva en
+  `releases/download/app/` y la baja en segundo plano. Aparece una notificación y la opción
+  **Reiniciar para actualizar Aifos** en el menú del ícono; si no la usás, se instala sola la
+  próxima vez que abras Aifos.
+- Antes de reiniciar para actualizar, las descargas se frenan y se retoman después.
+- Al desinstalar se borra la clave de "Iniciar con Windows".
+- Corriendo un `Aifos.exe` suelto (sin instalar) el auto-update no hace nada.
 
-[Inno Setup](https://jrsoftware.org/isinfo.php) genera un `setup.exe` clásico con un script
-`.iss`. Es gratuito, maduro y no agrega dependencias al código, pero **no trae auto-update**:
-habría que programarlo (bajar el instalador nuevo desde GitHub Releases y ejecutarlo),
-lo que choca con la regla de no ejecutar archivos descargados.
+### Decisiones
 
-## Recomendación
-
-Velopack, con un `packId` distinto de `Aifos` y releases de la app separados de los de
-contenido. Lo implemento en cuanto confirmes que se puede sumar la dependencia.
+- `packId` = `AifosApp`, distinto de `Aifos`, para no mezclar el programa con los datos.
+- Release fijo `app` en vez de un release por versión: los releases de contenido
+  (`pack-mapas-v3`, ...) conviven en el mismo repo y el updater siempre lee del mismo lugar.
+- El instalador no está firmado: Windows SmartScreen puede mostrar "Windows protegió su PC"
+  la primera vez (Más información → Ejecutar de todas formas). Firmarlo requiere un
+  certificado de firma de código.
