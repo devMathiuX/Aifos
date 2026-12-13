@@ -143,8 +143,7 @@ internal sealed class ToggleSwitch : CheckBox, IThemedControl
 
     public void ApplyTheme()
     {
-        // En el clásico lo dibuja Windows: el doble buffer de WinForms solo tiene sentido si lo dibujamos nosotros.
-        SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, Theme.IsPink);
+        // CheckBox ya trae UserPaint y doble buffer: OnPaint decide si dibuja el switch o la casilla estándar.
         Cursor = Theme.IsPink ? Cursors.Hand : Cursors.Default;
         Padding = Theme.IsPink ? new Padding(0, 2, 0, 2) : Padding.Empty;
         PerformLayout();
