@@ -1,5 +1,7 @@
 # publish-files.ps1
 
+Guía completa paso a paso (también sin script, desde el navegador): [docs/SUBIR-ARCHIVOS.md](../docs/SUBIR-ARCHIVOS.md).
+
 Prepara archivos para Aifos: comprime y parte con 7-Zip en volúmenes de 1900 MiB,
 calcula tamaño y SHA-256 de cada volumen, actualiza `manifest.json` e imprime
 los comandos de `gh` para subirlos a GitHub Releases.
