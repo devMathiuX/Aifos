@@ -43,7 +43,7 @@ src/Aifos.App/           WinForms: bandeja, ventanas, notificaciones, inicio con
 tests/Aifos.Core.Tests/  xUnit (corre en cualquier sistema)
 tests/Aifos.App.Tests/   Pruebas de humo de la UI (solo Windows)
 tools/                   publish-files.ps1
-docs/                    Instalador y pruebas manuales
+docs/                    Instalador, subir archivos y pruebas manuales
 ```
 
 Datos locales en `%LocalAppData%\Aifos\`: `settings.json`, `items-state.json`,
@@ -53,3 +53,4 @@ Dependencias: SharpCompress (extracción), Velopack (instalador y auto-update) y
 
 Pruebas manuales de los criterios de aceptación: [docs/PRUEBAS.md](docs/PRUEBAS.md).
 Instalador y auto-update: [docs/INSTALADOR.md](docs/INSTALADOR.md).
+Cómo subir archivos (chicos y grandes) para que la app los ofrezca: [docs/SUBIR-ARCHIVOS.md](docs/SUBIR-ARCHIVOS.md).
