@@ -79,6 +79,8 @@ public sealed class ScreenshotTests : IAsyncDisposable
             var suffix = theme == UiTheme.Rosa ? "rosa" : "clasico";
             using (var main = new MainForm(_services.Controller))
             {
+                // La pantalla del CI es de 1024 px: se achica la ventana para que entre entera.
+                main.Width = 1000;
                 _ = main.Handle;
                 FakeProgress(main);
                 Save(main, $"ventana-principal-{suffix}.png");
@@ -86,6 +88,7 @@ public sealed class ScreenshotTests : IAsyncDisposable
 
             using (var empty = new MainForm(EmptyController()))
             {
+                empty.Width = 1000;
                 Save(empty, $"lista-vacia-{suffix}.png");
             }
 

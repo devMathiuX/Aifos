@@ -78,7 +78,11 @@ internal static class ThemeApplier
                 text.ForeColor = pink ? Theme.Text : SystemColors.WindowText;
                 break;
             case NumericUpDown number:
-                number.BorderStyle = pink ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
+                if (!Equals(number.Tag, Stepper.StepperTag))
+                {
+                    number.BorderStyle = pink ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
+                }
+
                 number.BackColor = pink ? Theme.Surface : SystemColors.Window;
                 number.ForeColor = pink ? Theme.Text : SystemColors.WindowText;
                 break;

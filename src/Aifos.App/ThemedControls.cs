@@ -282,12 +282,16 @@ internal sealed class InputFrame : Panel, IThemedControl
 /// </summary>
 internal sealed class Stepper : FlowLayoutPanel
 {
+    /// <summary>Marca del NumericUpDown de un contador (su borde lo dibuja el contador).</summary>
+    public const string StepperTag = "stepper";
+
     public Stepper(NumericUpDown number)
     {
         AutoSize = true;
         WrapContents = false;
         Margin = Padding.Empty;
         number.BorderStyle = BorderStyle.None;
+        number.Tag = StepperTag;
         number.TextAlign = HorizontalAlignment.Center;
         number.Width = 44;
         number.Controls[0].Hide();

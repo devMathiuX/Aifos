@@ -173,7 +173,7 @@ internal sealed class MainForm : Form
 
         _pendingProgress.Clear();
         _statusLabel.Text = _grid.Rows.Count == 0
-            ? "No hay ítems. Tocá \"Buscar actualizaciones\" o agregá un link."
+            ? "Sin ítems por ahora."
             : Theme.IsPink ? $"{_grid.Rows.Count} ítems ♡" : $"{_grid.Rows.Count} ítems.";
     }
 
@@ -232,6 +232,7 @@ internal sealed class MainForm : Form
         {
             row.Cells[ItemGrid.ProgressColumn].Value = new ProgressValue(progress.Percent, UiText.Progress(progress));
             ItemGrid.SetStatus(row, progress.Status);
+            ItemGrid.SetAction(row, ItemGrid.PrimaryAction(progress.Status));
         }
     }
 
