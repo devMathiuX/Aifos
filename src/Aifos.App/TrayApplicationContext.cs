@@ -26,16 +26,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         Theme.Current = services.Controller.Settings.Theme;
         _mainForm = new MainForm(services.Controller);
 
-        _pauseResume = new ToolStripMenuItem("Pausar todo", null, (_, _) => TogglePauseAll());
+        _pauseResume = new ToolStripMenuItem("Pausar todo", null, (_, _) => TogglePauseAll()) { Tag = TrayMenu.PauseGlyph };
         _updater = new AppUpdater(services.Log);
-        _applyUpdate = new ToolStripMenuItem("Reiniciar para actualizar Aifos", null, async (_, _) => await ApplyAppUpdateAsync()) { Visible = false };
+        _applyUpdate = new ToolStripMenuItem("Reiniciar para actualizar Aifos", null, async (_, _) => await ApplyAppUpdateAsync()) { Visible = false, Tag = TrayMenu.UpdateGlyph };
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Abrir", null, (_, _) => ShowMainWindow());
-        menu.Items.Add("Buscar actualizaciones", null, async (_, _) => await _mainForm.CheckForUpdatesAsync());
+        menu.Items.AddRange(TrayMenu.Header());
+        menu.Items.Add(new ToolStripMenuItem("Abrir", null, (_, _) => ShowMainWindow()) { Tag = TrayMenu.OpenGlyph, Font = Theme.IsPink ? Theme.BodyStrong : null });
+        menu.Items.Add(new ToolStripMenuItem("Buscar actualizaciones", null, async (_, _) => await _mainForm.CheckForUpdatesAsync()) { Tag = TrayMenu.CheckGlyph });
         menu.Items.Add(_pauseResume);
         menu.Items.Add(_applyUpdate);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Salir", null, async (_, _) => await ExitAsync());
+        menu.Items.Add(new ToolStripMenuItem("Salir", null, async (_, _) => await ExitAsync()) { Tag = TrayMenu.ExitGlyph });
         ThemeApplier.Apply(menu);
 
         _tray = new NotifyIcon
@@ -175,6 +176,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _paused = !_paused;
         _pauseResume.Text = _paused ? "Reanudar todo" : "Pausar todo";
+        _pauseResume.Tag = _paused ? TrayMenu.ResumeGlyph : TrayMenu.PauseGlyph;
+        _pauseResume.Image = Theme.IsPink ? MenuGlyph.Get((string)_pauseResume.Tag) : null;
     }
 
     private async Task ExitAsync()

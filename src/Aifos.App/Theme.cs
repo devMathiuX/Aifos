@@ -18,6 +18,7 @@ internal static class Theme
     public static readonly Color Window = ColorTranslator.FromHtml("#FFF0F6");
     public static readonly Color Surface = ColorTranslator.FromHtml("#FFFFFF");
     public static readonly Color SurfaceSoft = ColorTranslator.FromHtml("#FFF7FB");
+    public static readonly Color SurfaceHover = ColorTranslator.FromHtml("#FFFAFD");
     public static readonly Color Border = ColorTranslator.FromHtml("#F8BBD9");
     public static readonly Color Rail = ColorTranslator.FromHtml("#FCE7F3");
 
@@ -37,8 +38,10 @@ internal static class Theme
     public static readonly Color Success = ColorTranslator.FromHtml("#34D399");
 
     public static readonly Font Body = new("Segoe UI", 10f);
+    public static readonly Font BodyStrong = new("Segoe UI Semibold", 10f);
     public static readonly Font Title = new("Segoe UI Semibold", 12f);
     public static readonly Font Small = new("Segoe UI", 9f);
+    public static readonly Font HeaderFont = new("Segoe UI Semibold", 9f);
 
     public const int Radius = 8;
 

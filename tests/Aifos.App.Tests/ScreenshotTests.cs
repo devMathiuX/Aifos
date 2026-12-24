@@ -39,8 +39,26 @@ public sealed class ScreenshotTests : IAsyncDisposable
         _services.Controller.SetAutoUpdate("plugins", true);
     }
 
+    private readonly List<AppServices> _extra = [];
+
+    /// <summary>Controlador sin ítems, para la captura de la lista vacía.</summary>
+    private Aifos.Core.Services.AifosController EmptyController()
+    {
+        var paths = new AppPaths(Path.Combine(_root, "vacio-" + _extra.Count));
+        paths.EnsureRootExists();
+        var services = AppServices.Create(paths, NullAppLog.Instance);
+        services.Controller.Initialize();
+        _extra.Add(services);
+        return services.Controller;
+    }
+
     public async ValueTask DisposeAsync()
     {
+        foreach (var extra in _extra)
+        {
+            await extra.DisposeAsync();
+        }
+
         Theme.Current = UiTheme.Rosa;
         await _services.DisposeAsync();
         Directory.Delete(_root, recursive: true);
@@ -64,6 +82,11 @@ public sealed class ScreenshotTests : IAsyncDisposable
                 _ = main.Handle;
                 FakeProgress(main);
                 Save(main, $"ventana-principal-{suffix}.png");
+            }
+
+            using (var empty = new MainForm(EmptyController()))
+            {
+                Save(empty, $"lista-vacia-{suffix}.png");
             }
 
             using (var settings = new SettingsForm(_services.Controller.Settings))
@@ -155,14 +178,15 @@ public sealed class ScreenshotTests : IAsyncDisposable
     private void SaveMenu(string name)
     {
         using var menu = new ContextMenuStrip();
-        menu.Items.Add("Abrir");
-        menu.Items.Add("Buscar actualizaciones");
-        menu.Items.Add("Pausar todo");
+        menu.Items.AddRange(TrayMenu.Header());
+        menu.Items.Add(new ToolStripMenuItem("Abrir") { Tag = TrayMenu.OpenGlyph, Font = Theme.IsPink ? Theme.BodyStrong : null });
+        menu.Items.Add(new ToolStripMenuItem("Buscar actualizaciones") { Tag = TrayMenu.CheckGlyph });
+        menu.Items.Add(new ToolStripMenuItem("Pausar todo") { Tag = TrayMenu.PauseGlyph });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Salir");
+        menu.Items.Add(new ToolStripMenuItem("Salir") { Tag = TrayMenu.ExitGlyph });
         ThemeApplier.Apply(menu);
         menu.Show(new Point(60, 60));
-        if (menu.Items[1] is ToolStripMenuItem hover)
+        if (menu.Items[3] is ToolStripMenuItem hover)
         {
             hover.Select();
         }

@@ -10,7 +10,8 @@ internal sealed class SettingsForm : Form
     private readonly TextBox _manifestUrl = new();
     private readonly NumericUpDown _interval = new() { Minimum = AppSettings.MinCheckIntervalHours, Maximum = AppSettings.MaxCheckIntervalHours, Width = 70 };
     private readonly NumericUpDown _concurrency = new() { Minimum = AppSettings.MinConcurrency, Maximum = AppSettings.MaxConcurrency, Width = 70 };
-    private readonly ComboBox _theme = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
+    private readonly PillRadio _themePink = new("Rosa ♡");
+    private readonly PillRadio _themeClassic = new("Clásico");
     private readonly ToggleSwitch _deleteVolumes = new("Borrar los volúmenes después de extraer");
     private readonly ToggleSwitch _startWithWindows = new("Iniciar Aifos con Windows");
     private readonly Label _errors = FormLayout.ErrorLabel();
@@ -28,8 +29,11 @@ internal sealed class SettingsForm : Form
         _concurrency.Value = settings.Concurrency;
         _deleteVolumes.Checked = settings.DeleteVolumesAfterExtract;
         _startWithWindows.Checked = settings.StartWithWindows;
-        _theme.Items.AddRange(["Rosa", "Clásico"]);
-        _theme.SelectedIndex = settings.Theme == UiTheme.Clasico ? 1 : 0;
+        _themeClassic.Checked = settings.Theme == UiTheme.Clasico;
+        _themePink.Checked = !_themeClassic.Checked;
+        var themeRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        themeRow.Controls.Add(_themePink);
+        themeRow.Controls.Add(_themeClassic);
 
         var browse = new RoundedButton("Elegir...", primary: false) { Margin = new Padding(6, 3, 3, 3) };
         browse.Click += (_, _) => ChooseFolder();
@@ -44,11 +48,11 @@ internal sealed class SettingsForm : Form
         var table = FormLayout.CreateTable();
         FormLayout.AddRow(table, "Carpeta de descargas:", folderRow);
         FormLayout.AddRow(table, "URL del manifest:", _manifestUrl);
-        FormLayout.AddRow(table, "Buscar cada (horas):", WithoutStretch(_interval));
-        FormLayout.AddRow(table, "Descargas simultáneas:", WithoutStretch(_concurrency));
+        FormLayout.AddRow(table, "Buscar cada (horas):", Number(_interval));
+        FormLayout.AddRow(table, "Descargas simultáneas:", Number(_concurrency));
         FormLayout.AddRow(table, string.Empty, _deleteVolumes);
         FormLayout.AddRow(table, string.Empty, _startWithWindows);
-        FormLayout.AddRow(table, "Tema:", WithoutStretch(_theme));
+        FormLayout.AddRow(table, "Tema:", WithoutStretch(themeRow));
         FormLayout.AddRow(table, string.Empty, _errors);
 
         var buttons = FormLayout.Buttons(this, "Guardar");
@@ -56,7 +60,17 @@ internal sealed class SettingsForm : Form
         Controls.Add(table);
         Controls.Add(buttons);
         FormLayout.Finish(this, "Configuración");
+
+        // Que la carpeta no aparezca toda seleccionada al abrir: cursor al final, se ve el nombre de la carpeta.
+        Shown += (_, _) =>
+        {
+            _folder.SelectionStart = _folder.Text.Length;
+            _folder.SelectionLength = 0;
+        };
     }
+
+    /// <summary>Tema rosa: contador con botones − y +. Clásico: NumericUpDown estándar.</summary>
+    private static Control Number(NumericUpDown number) => Theme.IsPink ? new Stepper(number) : WithoutStretch(number);
 
     public AppSettings Result { get; private set; }
 
@@ -114,7 +128,7 @@ internal sealed class SettingsForm : Form
             Concurrency = (int)_concurrency.Value,
             DeleteVolumesAfterExtract = _deleteVolumes.Checked,
             StartWithWindows = _startWithWindows.Checked,
-            Theme = _theme.SelectedIndex == 1 ? UiTheme.Clasico : UiTheme.Rosa,
+            Theme = _themeClassic.Checked ? UiTheme.Clasico : UiTheme.Rosa,
         };
         DialogResult = DialogResult.OK;
         Close();
