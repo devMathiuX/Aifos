@@ -16,9 +16,9 @@ internal sealed class MainForm : Form
     private readonly ToolStripStatusLabel _statusLabel = new() { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
     private readonly StatusStrip _statusStrip = new() { SizingGrip = false };
     private readonly RoundedButton _checkButton = new("Buscar actualizaciones");
-    private readonly RoundedButton _addLinkButton = new("Agregar link");
-    private readonly RoundedButton _removeLinkButton = new("Eliminar link") { Enabled = false };
-    private readonly RoundedButton _settingsButton = new("Configuración");
+    private readonly RoundedButton _addLinkButton = new("Agregar link", primary: false);
+    private readonly RoundedButton _removeLinkButton = new("Eliminar link", primary: false) { Enabled = false };
+    private readonly RoundedButton _settingsButton = new("Configuración", primary: false);
     private readonly FlowLayoutPanel _toolbar = new() { Dock = DockStyle.Top, AutoSize = true, WrapContents = false };
     private readonly Panel _body = new() { Dock = DockStyle.Fill };
     private readonly CardPanel _card = new() { Dock = DockStyle.Fill };
@@ -60,6 +60,7 @@ internal sealed class MainForm : Form
 
         _grid.CellContentClick += OnCellContentClick;
         _grid.CellClick += OnCellClick;
+        _grid.CellMouseClick += OnCellMouseClick;
         _grid.SelectionChanged += (_, _) => _removeLinkButton.Enabled = SelectedView()?.IsUserLink == true;
         _progressTimer.Tick += (_, _) => FlushProgress();
 
@@ -172,7 +173,7 @@ internal sealed class MainForm : Form
 
         _pendingProgress.Clear();
         _statusLabel.Text = _grid.Rows.Count == 0
-            ? "No hay ítems. Tocá \"Buscar actualizaciones\" o agregá un link."
+            ? "Sin ítems por ahora."
             : Theme.IsPink ? $"{_grid.Rows.Count} ítems ♡" : $"{_grid.Rows.Count} ítems.";
     }
 
@@ -231,6 +232,7 @@ internal sealed class MainForm : Form
         {
             row.Cells[ItemGrid.ProgressColumn].Value = new ProgressValue(progress.Percent, UiText.Progress(progress));
             ItemGrid.SetStatus(row, progress.Status);
+            ItemGrid.SetAction(row, ItemGrid.PrimaryAction(progress.Status));
         }
     }
 
@@ -273,22 +275,76 @@ internal sealed class MainForm : Form
 
         switch (_grid.Columns[e.ColumnIndex].Name)
         {
-            case ItemGrid.DownloadColumn:
-                DownloadNow(view);
+            case ItemGrid.ActionColumn when _grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Tag is RowAction action:
+                Run(view, action);
                 break;
-            case ItemGrid.PauseColumn when view.State.Status == ItemStatus.Pausado:
-                DownloadNow(view);
-                break;
-            case ItemGrid.PauseColumn when UiText.IsBusy(view.State.Status):
-                _controller.Pause(id);
-                break;
-            case ItemGrid.CancelColumn when UiText.IsBusy(view.State.Status) || view.State.Status == ItemStatus.Pausado:
-                _controller.Cancel(id);
-                break;
-            case ItemGrid.OpenColumn:
-                OpenFolder(view);
+            case ItemGrid.MoreColumn:
+                var cell = _grid.GetCellDisplayRectangle(e.ColumnIndex, e.RowIndex, cutOverflow: false);
+                ShowRowMenu(view, new Point(cell.Left, cell.Bottom - 4));
                 break;
         }
+    }
+
+    /// <summary>Clic derecho sobre una fila: la selecciona y abre el mismo menú que "⋯".</summary>
+    private void OnCellMouseClick(object? sender, DataGridViewCellMouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Right || e.RowIndex < 0 || _grid.Rows[e.RowIndex].Tag is not string id)
+        {
+            return;
+        }
+
+        _grid.CurrentCell = _grid.Rows[e.RowIndex].Cells[ItemGrid.NameColumn];
+        var view = _controller.GetItems().FirstOrDefault(v => v.Item.Id == id);
+        if (view is not null)
+        {
+            ShowRowMenu(view, _grid.PointToClient(Cursor.Position));
+        }
+    }
+
+    private void Run(ItemView view, RowAction action)
+    {
+        var status = view.State.Status;
+        switch (action)
+        {
+            case RowAction.Pause when UiText.IsBusy(status):
+                _controller.Pause(view.Item.Id);
+                break;
+            case RowAction.OpenFolder:
+                OpenFolder(view);
+                break;
+            case RowAction.Download or RowAction.Update or RowAction.Retry or RowAction.Resume when !UiText.IsBusy(status):
+                DownloadNow(view);
+                break;
+        }
+    }
+
+    /// <summary>Menú de una fila con todas sus acciones (las que no entran en el botón principal).</summary>
+    private void ShowRowMenu(ItemView view, Point location)
+    {
+        var status = view.State.Status;
+        var busy = UiText.IsBusy(status);
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(new ToolStripMenuItem("Descargar ahora", null, (_, _) => DownloadNow(view)) { Enabled = !busy });
+        if (status == ItemStatus.Pausado)
+        {
+            menu.Items.Add("Reanudar", null, (_, _) => DownloadNow(view));
+        }
+        else
+        {
+            menu.Items.Add(new ToolStripMenuItem("Pausar", null, (_, _) => _controller.Pause(view.Item.Id)) { Enabled = busy });
+        }
+
+        menu.Items.Add(new ToolStripMenuItem("Cancelar", null, (_, _) => _controller.Cancel(view.Item.Id)) { Enabled = busy || status == ItemStatus.Pausado });
+        menu.Items.Add("Abrir carpeta", null, (_, _) => OpenFolder(view));
+        if (view.IsUserLink)
+        {
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Eliminar link", null, (_, _) => RemoveSelectedLink());
+        }
+
+        ThemeApplier.Apply(menu);
+        menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+        menu.Show(_grid, location);
     }
 
     private void DownloadNow(ItemView view)

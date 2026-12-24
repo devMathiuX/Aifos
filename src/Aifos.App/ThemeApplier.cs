@@ -13,6 +13,7 @@ internal static class ThemeApplier
         form.BackColor = Theme.IsPink ? Theme.Window : SystemColors.Control;
         form.ForeColor = Theme.IsPink ? Theme.Text : SystemColors.ControlText;
         form.Font = Theme.IsPink ? Theme.Body : Control.DefaultFont;
+        WindowChrome.Apply(form);
         ApplyChildren(form);
     }
 
@@ -29,6 +30,15 @@ internal static class ThemeApplier
             strip.RenderMode = ToolStripRenderMode.ManagerRenderMode;
             strip.ResetFont();
             strip.ResetForeColor();
+        }
+
+        // Ítems con un símbolo en Tag: en el tema rosa llevan ese iconito.
+        foreach (ToolStripItem item in strip.Items)
+        {
+            if (item.Tag is string glyph)
+            {
+                item.Image = Theme.IsPink ? MenuGlyph.Get(glyph) : null;
+            }
         }
 
         if (strip is not ContextMenuStrip)
@@ -68,7 +78,11 @@ internal static class ThemeApplier
                 text.ForeColor = pink ? Theme.Text : SystemColors.WindowText;
                 break;
             case NumericUpDown number:
-                number.BorderStyle = pink ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
+                if (!Equals(number.Tag, Stepper.StepperTag))
+                {
+                    number.BorderStyle = pink ? BorderStyle.FixedSingle : BorderStyle.Fixed3D;
+                }
+
                 number.BackColor = pink ? Theme.Surface : SystemColors.Window;
                 number.ForeColor = pink ? Theme.Text : SystemColors.WindowText;
                 break;

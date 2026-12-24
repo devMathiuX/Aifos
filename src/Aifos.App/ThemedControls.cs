@@ -275,3 +275,144 @@ internal sealed class InputFrame : Panel, IThemedControl
         Theme.FillRounded(g, new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), Theme.Radius, Theme.Surface, border);
     }
 }
+
+/// <summary>
+/// Tema rosa: contador "− 6 +" con botones redondeados alrededor de un NumericUpDown sin flechas.
+/// Se usa solo en el tema rosa; en el clásico va el NumericUpDown estándar.
+/// </summary>
+internal sealed class Stepper : FlowLayoutPanel
+{
+    /// <summary>Marca del NumericUpDown de un contador (su borde lo dibuja el contador).</summary>
+    public const string StepperTag = "stepper";
+
+    public Stepper(NumericUpDown number)
+    {
+        AutoSize = true;
+        WrapContents = false;
+        Margin = Padding.Empty;
+        number.BorderStyle = BorderStyle.None;
+        number.Tag = StepperTag;
+        number.TextAlign = HorizontalAlignment.Center;
+        number.Width = 44;
+        number.Controls[0].Hide();
+        number.Dock = DockStyle.Fill;
+
+        var frame = new Panel { Width = 56, Height = 32, Padding = new Padding(6, 7, 6, 4), Margin = new Padding(4, 3, 4, 3) };
+        frame.Paint += (_, e) =>
+        {
+            e.Graphics.Clear(BackColorOrWindow(frame.Parent));
+            Theme.FillRounded(e.Graphics, new RectangleF(0.5f, 0.5f, frame.Width - 1.5f, frame.Height - 1.5f), Theme.Radius, Theme.Surface, number.Focused ? Theme.Primary : Theme.Border);
+        };
+        frame.Controls.Add(number);
+        number.GotFocus += (_, _) => frame.Invalidate();
+        number.LostFocus += (_, _) => frame.Invalidate();
+
+        var minus = new RoundedButton("−", primary: false) { AutoSize = false, Size = new Size(32, 32), Margin = new Padding(0, 3, 0, 3), TabStop = false };
+        var plus = new RoundedButton("+", primary: false) { AutoSize = false, Size = new Size(32, 32), Margin = new Padding(0, 3, 0, 3), TabStop = false };
+        minus.Padding = Padding.Empty;
+        plus.Padding = Padding.Empty;
+        minus.Click += (_, _) => number.Value = Math.Max(number.Minimum, number.Value - 1);
+        plus.Click += (_, _) => number.Value = Math.Min(number.Maximum, number.Value + 1);
+        Controls.Add(minus);
+        Controls.Add(frame);
+        Controls.Add(plus);
+    }
+
+    private static Color BackColorOrWindow(Control? control) => control?.BackColor ?? Theme.Window;
+}
+
+/// <summary>
+/// Opción tipo píldora (tema rosa): la elegida va rellena de rosa, las otras con borde.
+/// En el tema clásico es un RadioButton normal.
+/// </summary>
+internal sealed class PillRadio : RadioButton, IThemedControl
+{
+    public PillRadio(string text)
+    {
+        Text = text;
+        AutoSize = true;
+        ApplyTheme();
+    }
+
+    public void ApplyTheme()
+    {
+        Cursor = Theme.IsPink ? Cursors.Hand : Cursors.Default;
+        Margin = Theme.IsPink ? new Padding(0, 3, 6, 3) : new Padding(3);
+        PerformLayout();
+        Invalidate();
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        if (!Theme.IsPink)
+        {
+            return base.GetPreferredSize(proposedSize);
+        }
+
+        var text = TextRenderer.MeasureText(Text, Font);
+        return new Size(text.Width + 28, 32);
+    }
+
+    protected override void OnCheckedChanged(EventArgs e)
+    {
+        Invalidate();
+        base.OnCheckedChanged(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs pevent)
+    {
+        if (!Theme.IsPink)
+        {
+            base.OnPaint(pevent);
+            return;
+        }
+
+        var g = pevent.Graphics;
+        g.Clear(Parent?.BackColor ?? Theme.Window);
+        var bounds = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+        if (Checked)
+        {
+            Theme.FillRounded(g, bounds, Height / 2f, Theme.Primary);
+        }
+        else
+        {
+            Theme.FillRounded(g, bounds, Height / 2f, Theme.Surface, Theme.Border);
+        }
+
+        TextRenderer.DrawText(g, Text, Font, ClientRectangle, Checked ? Color.White : Theme.PrimaryPressed, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        if (Focused && ShowFocusCues)
+        {
+            using var pen = new Pen(Checked ? Color.White : Theme.Primary) { DashStyle = DashStyle.Dot };
+            using var path = Theme.RoundedRect(RectangleF.Inflate(bounds, -3, -3), (Height / 2f) - 3);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.DrawPath(pen, path);
+        }
+    }
+}
+
+/// <summary>Iconitos de menú dibujados con un símbolo de texto en rosa (sin archivos de imagen).</summary>
+internal static class MenuGlyph
+{
+    private static readonly Dictionary<string, Bitmap> Cache = [];
+
+    public static Bitmap Get(string glyph)
+    {
+        if (Cache.TryGetValue(glyph, out var cached))
+        {
+            return cached;
+        }
+
+        var bitmap = new Bitmap(16, 16);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using var font = new Font("Segoe UI Symbol", 9f);
+            using var brush = new SolidBrush(Theme.Primary);
+            using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString(glyph, font, brush, new RectangleF(0, 0, 16, 16), format);
+        }
+
+        Cache[glyph] = bitmap;
+        return bitmap;
+    }
+}

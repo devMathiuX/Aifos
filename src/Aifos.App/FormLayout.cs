@@ -32,13 +32,21 @@ internal static class FormLayout
     public static Control Field(TextBox text) => new InputFrame(text) { Margin = new Padding(3, 4, 3, 4) };
 
     /// <summary>Etiqueta para mensajes de error (se pinta con el color de error del tema).</summary>
-    public static Label ErrorLabel(int maxWidth = 0) => new()
+    public static Label ErrorLabel(int maxWidth = 0)
     {
-        AutoSize = true,
-        Tag = ThemeApplier.ErrorTag,
-        ForeColor = Theme.ErrorText,
-        MaximumSize = new Size(maxWidth, 0),
-    };
+        var label = new Label
+        {
+            AutoSize = true,
+            Tag = ThemeApplier.ErrorTag,
+            ForeColor = Theme.ErrorText,
+            MaximumSize = new Size(maxWidth, 0),
+            Visible = false,
+        };
+
+        // Solo ocupa lugar cuando hay un error para mostrar.
+        label.TextChanged += (_, _) => label.Visible = label.Text.Length > 0;
+        return label;
+    }
 
     public static FlowLayoutPanel Buttons(Form form, string okText)
     {

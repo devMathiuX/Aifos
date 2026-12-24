@@ -71,8 +71,21 @@ public sealed class UiSmokeTests : IAsyncDisposable
 
         Assert.Equal("Actualización disponible", row.Cells[ItemGrid.StatusColumn].Value);
         Assert.Equal("v1 / v2", row.Cells[ItemGrid.VersionColumn].Value);
-        Assert.Equal("Descargar ahora", row.Cells[ItemGrid.DownloadColumn].FormattedValue);
-        Assert.IsType<PillButtonCell>(row.Cells[ItemGrid.DownloadColumn]);
+        Assert.Equal("Actualizar", row.Cells[ItemGrid.ActionColumn].FormattedValue);
+        Assert.True(Assert.IsType<PillButtonCell>(row.Cells[ItemGrid.ActionColumn]).Primary);
+    }
+
+    [Theory]
+    [InlineData(ItemStatus.NoDescargado, "Download")]
+    [InlineData(ItemStatus.Descargando, "Pause")]
+    [InlineData(ItemStatus.Extrayendo, "Pause")]
+    [InlineData(ItemStatus.Pausado, "Resume")]
+    [InlineData(ItemStatus.Instalado, "OpenFolder")]
+    [InlineData(ItemStatus.ActualizacionDisponible, "Update")]
+    [InlineData(ItemStatus.Error, "Retry")]
+    public void ItemGrid_AccionPrincipalSegunEstado(ItemStatus status, string expected)
+    {
+        Assert.Equal(expected, ItemGrid.PrimaryAction(status).ToString());
     }
 
     [Fact]
